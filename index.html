@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>重さ比べゲーム</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 絵文字を綺麗に表示するための調整 */
+        .emoji-text {
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif;
+        }
+        
+        /* ポップなアニメーション */
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: pop 0.2s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-emerald-50 text-slate-700 font-sans min-h-screen md:h-screen md:overflow-y-auto flex flex-col overflow-x-hidden selection:bg-emerald-200">
+
+    <!-- メニュー画面 -->
+    <div id="screen-menu" class="flex-1 flex flex-col justify-center items-center p-4">
+        <h1 class="text-5xl md:text-7xl font-extrabold text-teal-600 mb-4 drop-shadow-md text-center tracking-wide">重さ比べゲーム</h1>
+        <p class="text-lg md:text-xl text-slate-500 mb-12 font-medium">天秤を見て、一番重いものを当てよう！</p>
+        
+        <div class="flex flex-col gap-6 w-full max-w-sm">
+            <!-- 初級 -->
+            <button onclick="startCountdown('beginner')" class="bg-teal-400 hover:bg-teal-500 text-white font-bold py-5 px-8 rounded-3xl shadow-md transition-all transform hover:-translate-y-1 hover:shadow-lg text-2xl flex justify-between items-center">
+                <span>初級</span>
+                <span class="text-lg bg-teal-300 text-teal-900 px-3 py-1 rounded-xl">2〜3個</span>
+            </button>
+
+            <!-- 中級 -->
+            <button onclick="startCountdown('intermediate')" class="bg-sky-400 hover:bg-sky-500 text-white font-bold py-5 px-8 rounded-3xl shadow-md transition-all transform hover:-translate-y-1 hover:shadow-lg text-2xl flex justify-between items-center">
+                <span>中級</span>
+                <span class="text-lg bg-sky-300 text-sky-900 px-3 py-1 rounded-xl">4個</span>
+            </button>
+
+            <!-- 上級 -->
+            <button onclick="startCountdown('advanced')" class="bg-indigo-400 hover:bg-indigo-500 text-white font-bold py-5 px-8 rounded-3xl shadow-md transition-all transform hover:-translate-y-1 hover:shadow-lg text-2xl flex justify-between items-center">
+                <span>上級</span>
+                <span class="text-lg bg-indigo-300 text-indigo-900 px-3 py-1 rounded-xl">5個</span>
+            </button>
+
+            <!-- 最上級 -->
+            <button onclick="startCountdown('expert')" class="bg-rose-400 hover:bg-rose-500 text-white font-bold py-5 px-8 rounded-3xl shadow-md transition-all transform hover:-translate-y-1 hover:shadow-lg text-2xl flex justify-between items-center">
+                <span>最上級</span>
+                <span class="text-lg bg-rose-300 text-rose-900 px-3 py-1 rounded-xl">6〜7個</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- カウントダウン画面 -->
+    <div id="screen-countdown" class="hidden flex-1 flex flex-col justify-center items-center p-4">
+        <div id="countdown-text" class="text-9xl md:text-[12rem] font-extrabold text-teal-500 drop-shadow-lg">3</div>
+    </div>
+
+    <!-- プレイ画面 -->
+    <div id="screen-playing" class="hidden flex-1 flex flex-col relative bg-emerald-50">
+        <!-- ヘッダー（ステータス） -->
+        <div class="flex justify-between items-center p-2 md:p-1 md:px-6 lg:p-2 lg:px-8 bg-white/80 backdrop-blur-sm shadow-sm z-10 shrink-0">
+            <button onclick="backToMenu()" class="text-sm md:text-base lg:text-lg font-bold text-slate-500 bg-slate-200 hover:bg-slate-300 py-2 px-3 md:py-1 md:px-4 lg:py-2 lg:px-5 rounded-xl transition-colors shrink-0">
+                やめる
+            </button>
+            <div class="text-lg md:text-xl lg:text-3xl font-bold text-slate-600 bg-slate-100 py-2 px-3 md:py-1 md:px-4 lg:py-2 lg:px-5 rounded-2xl mx-2 md:mx-4 flex-1 text-center">
+                残り時間: <span id="time-left" class="text-rose-400 inline-block w-8 md:w-10 lg:w-12 text-center">60</span><span class="text-sm md:text-base lg:text-lg text-slate-400">秒</span>
+            </div>
+            <div class="text-lg md:text-xl lg:text-3xl font-bold text-teal-700 bg-teal-100 py-2 px-3 md:py-1 md:px-4 lg:py-2 lg:px-5 rounded-2xl border-2 border-teal-200 shrink-0">
+                スコア: <span id="score" class="text-teal-600 inline-block min-w-[1.5rem] md:min-w-[2rem] text-center">0</span>
+            </div>
+        </div>
+        
+        <!-- 問題テキスト -->
+        <div class="text-center mt-6 md:mt-1 lg:mt-2 z-10 shrink-0">
+            <h2 class="text-3xl md:text-xl lg:text-4xl font-extrabold text-slate-700 drop-shadow-sm bg-white/60 inline-block px-8 md:px-6 lg:px-8 py-3 md:py-1 lg:py-2 rounded-full">一番重いものはどれ？</h2>
+        </div>
+
+        <!-- 天秤表示エリア (横3台まで並び、それ以降は折り返す設定) -->
+        <div class="flex-1 flex flex-col justify-center items-center overflow-hidden py-4 md:py-1 lg:py-2 md:min-h-0">
+            <!-- max-w-[1150px] により、340pxの天秤がギャップ込みで最大3つまで並ぶように制御 -->
+            <div id="scales-container" class="flex flex-row flex-wrap justify-center items-center gap-4 md:gap-2 lg:gap-6 p-4 md:p-1 w-full max-w-[1150px] md:min-h-0">
+                <!-- JavaScriptでSVG天秤が挿入されます -->
+            </div>
+        </div>
+
+        <!-- 選択肢ボタンエリア -->
+        <div class="bg-white/70 backdrop-blur-md shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.05)] pb-8 pt-6 md:pb-2 md:pt-2 lg:pb-4 lg:pt-3 z-10 rounded-t-3xl shrink-0">
+            <div id="options-container" class="flex justify-center flex-wrap gap-4 md:gap-2 lg:gap-6 px-4 max-w-5xl mx-auto">
+                <!-- JavaScriptで選択肢ボタンが挿入されます -->
+            </div>
+        </div>
+        
+        <!-- 正誤判定のフィードバック演出 -->
+        <div id="feedback" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-[15rem] font-bold opacity-0 transition-opacity duration-200 pointer-events-none z-50 drop-shadow-2xl"></div>
+    </div>
+
+    <!-- 結果画面 -->
+    <div id="screen-result" class="hidden flex-1 flex flex-col justify-center items-center p-4">
+        <h2 class="text-5xl md:text-6xl font-extrabold text-slate-700 mb-8 drop-shadow-sm">タイムアップ！</h2>
+        
+        <div class="bg-white rounded-[2rem] shadow-xl p-10 text-center max-w-lg w-full mb-10 border-4 border-teal-50 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-4 bg-teal-400"></div>
+            <p class="text-2xl text-slate-500 font-bold mb-4">あなたの最終スコア</p>
+            <div class="flex justify-center items-baseline gap-2 mb-2">
+                <span id="final-score" class="text-8xl font-black text-teal-500">0</span>
+                <span class="text-3xl text-slate-500 font-bold">問正解</span>
+            </div>
+            <p id="result-message" class="text-xl text-slate-600 font-medium mt-4"></p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-4 md:gap-6">
+            <button onclick="startCountdown()" class="bg-teal-400 hover:bg-teal-500 text-white font-bold py-4 px-10 rounded-3xl shadow-md transition-transform hover:-translate-y-1 text-2xl">
+                もう一度遊ぶ
+            </button>
+            <button onclick="showScreen('menu')" class="bg-slate-300 hover:bg-slate-400 text-slate-700 hover:text-white font-bold py-4 px-10 rounded-3xl shadow-md transition-all transform hover:-translate-y-1 text-2xl">
+                メニューへ
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // === ゲームのデータと状態管理 ===
+        const itemsList = ['🍎', '🍌', '🍇', '🍓', '🍊', '🍉', '🍍', '🍈', '🍒', '🍑', '🍅', '🍔', '🍕', '🍩', '🍰', '🍦'];
+        const GAME_TIME = 60; // 制限時間（秒）
+        
+        let score = 0;
+        let timeLeft = GAME_TIME;
+        let timerInterval = null;
+        let currentQuestion = null;
+        let isProcessingAnswer = false;
+        let currentDifficulty = 'beginner';
+
+        const screens = {
+            menu: document.getElementById('screen-menu'),
+            countdown: document.getElementById('screen-countdown'),
+            playing: document.getElementById('screen-playing'),
+            result: document.getElementById('screen-result')
+        };
+
+        function showScreen(screenName) {
+            Object.values(screens).forEach(el => el.classList.add('hidden'));
+            screens[screenName].classList.remove('hidden');
+        }
+
+        // === ゲーム進行ロジック ===
+        function startCountdown(difficulty = null) {
+            if (difficulty) {
+                currentDifficulty = difficulty;
+            }
+            showScreen('countdown');
+            const countText = document.getElementById('countdown-text');
+            let count = 3;
+            countText.innerText = count;
+            countText.classList.remove('text-6xl', 'md:text-[8rem]');
+            countText.classList.add('text-9xl', 'md:text-[12rem]');
+            
+            if (timerInterval) clearInterval(timerInterval);
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countText.innerText = count;
+                    countText.classList.remove('animate-pop');
+                    void countText.offsetWidth; 
+                    countText.classList.add('animate-pop');
+                } else if (count === 0) {
+                    countText.innerText = 'スタート！';
+                    countText.classList.remove('text-9xl', 'md:text-[12rem]');
+                    countText.classList.add('text-6xl', 'md:text-[8rem]', 'animate-pop');
+                } else {
+                    clearInterval(interval);
+                    startGame();
+                }
+            }, 1000);
+        }
+
+        function startGame() {
+            score = 0;
+            timeLeft = GAME_TIME;
+            isProcessingAnswer = false;
+            
+            document.getElementById('score').innerText = score;
+            document.getElementById('time-left').innerText = timeLeft;
+            
+            showScreen('playing');
+            generateNextQuestion();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('time-left').innerText = timeLeft;
+                
+                if (timeLeft <= 10) {
+                    document.getElementById('time-left').classList.add('animate-pulse', 'font-black');
+                } else {
+                    document.getElementById('time-left').classList.remove('animate-pulse', 'font-black');
+                }
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            document.getElementById('final-score').innerText = score;
+            
+            let msg = '';
+            if (score >= 30) msg = '天才！最高の重さ見極めマスター！';
+            else if (score >= 20) msg = 'すごい！素晴らしい観察力です！';
+            else if (score >= 10) msg = 'よくできました！その調子！';
+            else msg = 'まずは天秤の傾きに慣れていこう！';
+            
+            document.getElementById('result-message').innerText = msg;
+            showScreen('result');
+        }
+
+        function backToMenu() {
+            if (timerInterval) clearInterval(timerInterval);
+            isProcessingAnswer = false;
+            showScreen('menu');
+        }
+
+        // === 💥 問題生成ロジックの変更箇所 💥 ===
+        function generateNextQuestion() {
+            isProcessingAnswer = false;
+            
+            let itemCount = 2;
+            if (currentDifficulty === 'beginner') {
+                itemCount = Math.random() < 0.5 ? 2 : 3;
+            } else if (currentDifficulty === 'intermediate') {
+                itemCount = 4;
+            } else if (currentDifficulty === 'advanced') {
+                itemCount = 5;
+            } else if (currentDifficulty === 'expert') {
+                itemCount = Math.random() < 0.5 ? 6 : 7;
+            }
+            
+            // アイテムをランダムに選出
+            const shuffledItems = [...itemsList].sort(() => Math.random() - 0.5);
+            const selectedItems = shuffledItems.slice(0, itemCount);
+            
+            // selectedItems[0] を「一番重いもの（正解）」とする
+            const answer = selectedItems[0];
+            let scales = [];
+            
+            // === 矛盾がなく、一番重いものが断定できるペアの生成アルゴリズム ===
+            // 追加済みのアイテム（最初は一番重いものだけを入れる）
+            let addedNodes = [selectedItems[0]];
+            // まだ天秤に乗せていない残りのアイテム
+            let unaddedNodes = selectedItems.slice(1);
+            
+            // 未追加のアイテムをシャッフル（追加する順番をランダムにする）
+            unaddedNodes.sort(() => Math.random() - 0.5);
+            
+            // 未追加のアイテムがなくなるまで、すでに天秤に乗っているどれかとペアにする
+            while(unaddedNodes.length > 0) {
+                // 未追加から1つ取る（これが軽い方になる）
+                const currentUnadded = unaddedNodes.pop();
+                
+                // 追加済みのアイテムからランダムに1つ選ぶ（これが重い方になる）
+                // ★ここがポイント：A>B, B>C のような間接的な比較が生まれます
+                const currentAdded = addedNodes[Math.floor(Math.random() * addedNodes.length)];
+                
+                // 天秤データを作成して追加（重い方 > 軽い方）
+                scales.push(createScaleData(currentAdded, currentUnadded, currentAdded));
+                
+                // 比較対象になった currentUnadded を追加済みリストに入れる
+                addedNodes.push(currentUnadded);
+            }
+            
+            // 天秤の表示順をシャッフル（A>Bが最初に出るとは限らないようにする）
+            scales.sort(() => Math.random() - 0.5);
+            
+            // 選択肢ボタン用に順番をシャッフル
+            const options = [...selectedItems].sort(() => Math.random() - 0.5);
+            
+            currentQuestion = { answer, scales, options };
+            renderQuestion();
+        }
+
+        function createScaleData(item1, item2, heavyItem) {
+            const isItem1Left = Math.random() < 0.5;
+            const left = isItem1Left ? item1 : item2;
+            const right = isItem1Left ? item2 : item1;
+            const heavySide = (left === heavyItem) ? 'left' : 'right';
+            return { left, right, heavySide };
+        }
+
+        // === 💥 描画ロジックの変更箇所 💥 ===
+        function renderQuestion() {
+            const container = document.getElementById('scales-container');
+            const optionsContainer = document.getElementById('options-container');
+            
+            container.innerHTML = currentQuestion.scales.map(scale => renderScaleSVG(scale)).join('');
+            
+            optionsContainer.innerHTML = currentQuestion.options.map(item => `
+                <button onclick="selectOption('${item}')" class="emoji-text text-5xl md:text-3xl lg:text-5xl bg-white border-b-8 md:border-b-4 lg:border-b-6 border-slate-200 hover:border-slate-300 hover:bg-slate-50 rounded-[2rem] md:rounded-xl lg:rounded-2xl p-4 md:p-2 lg:p-4 shadow-sm transition-all transform hover:-translate-y-2 active:border-b-0 active:translate-y-2 focus:outline-none focus:ring-4 focus:ring-teal-300">
+                    ${item}
+                </button>
+            `).join('');
+        }
+
+        function renderScaleSVG(scale) {
+            const width = 340;
+            const height = 280;
+            const cx = width / 2;
+            const cy = 140;
+            const beamLength = 110;
+            
+            const angleDeg = scale.heavySide === 'left' ? -15 : 15;
+            const angleRad = angleDeg * Math.PI / 180;
+            
+            const leftX = cx - beamLength * Math.cos(angleRad);
+            const leftY = cy - beamLength * Math.sin(angleRad);
+            const rightX = cx + beamLength * Math.cos(angleRad);
+            const rightY = cy + beamLength * Math.sin(angleRad);
+            const stringLength = 45;
+
+            // ★変更点：width/height属性を外し、viewBox と w-full max-w-[340px] クラスでレスポンシブに調整
+            return `
+                <svg viewBox="0 0 ${width} ${height}" class="w-full max-w-[340px] md:max-w-none md:w-auto md:max-h-[22vh] lg:max-h-[25vh] drop-shadow-md filter bg-white rounded-[2rem] md:rounded-xl lg:rounded-2xl p-4 md:p-2 lg:p-4 border-2 border-slate-50 flex-shrink-0" style="height: auto;">
+                    <!-- 土台 -->
+                    <path d="M ${cx} ${cy} L ${cx-25} ${cy+90} L ${cx+25} ${cy+90} Z" fill="#CBD5E1" />
+                    <rect x="${cx-40}" y="${cy+90}" width="80" height="12" rx="6" fill="#94A3B8" />
+                    <circle cx="${cx}" cy="${cy}" r="8" fill="#64748B" />
+                    
+                    <!-- 傾く棒のグループ -->
+                    <g transform="rotate(${angleDeg}, ${cx}, ${cy})">
+                        <rect x="${cx - beamLength - 10}" y="${cy - 6}" width="${beamLength * 2 + 20}" height="12" rx="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2" />
+                    </g>
+                    
+                    <!-- 左側の皿とアイテム -->
+                    <line x1="${leftX}" y1="${leftY}" x2="${leftX}" y2="${leftY + stringLength}" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="2,2" />
+                    <path d="M ${leftX-40} ${leftY+stringLength} Q ${leftX} ${leftY+stringLength+25} ${leftX+40} ${leftY+stringLength} Z" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="3" />
+                    <text x="${leftX}" y="${leftY + stringLength - 5}" font-size="52" text-anchor="middle" dominant-baseline="bottom" class="emoji-text drop-shadow-sm">${scale.left}</text>
+                    
+                    <!-- 右側の皿とアイテム -->
+                    <line x1="${rightX}" y1="${rightY}" x2="${rightX}" y2="${rightY + stringLength}" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="2,2" />
+                    <path d="M ${rightX-40} ${rightY+stringLength} Q ${rightX} ${rightY+stringLength+25} ${rightX+40} ${rightY+stringLength} Z" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="3" />
+                    <text x="${rightX}" y="${rightY + stringLength - 5}" font-size="52" text-anchor="middle" dominant-baseline="bottom" class="emoji-text drop-shadow-sm">${scale.right}</text>
+                </svg>
+            `;
+        }
+
+        // === アクションと判定 ===
+        function selectOption(selectedItem) {
+            if (isProcessingAnswer) return; 
+            isProcessingAnswer = true;
+
+            const feedback = document.getElementById('feedback');
+            
+            if (selectedItem === currentQuestion.answer) {
+                score++;
+                document.getElementById('score').innerText = score;
+                document.getElementById('score').classList.add('animate-pop');
+                setTimeout(() => document.getElementById('score').classList.remove('animate-pop'), 200);
+                
+                feedback.innerText = '⭕';
+                feedback.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-[15rem] font-bold text-red-500 opacity-100 transition-opacity duration-150 pointer-events-none z-50 drop-shadow-2xl';
+            } else {
+                feedback.innerText = '❌';
+                feedback.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-[15rem] font-bold text-blue-600 opacity-100 transition-opacity duration-150 pointer-events-none z-50 drop-shadow-2xl';
+            }
+            
+            setTimeout(() => {
+                feedback.classList.remove('opacity-100');
+                feedback.classList.add('opacity-0');
+                
+                setTimeout(() => {
+                    generateNextQuestion();
+                }, 150);
+            }, 400); 
+        }
+
+    </script>
+</body>
+</html>
